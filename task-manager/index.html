@@ -101,6 +101,26 @@
     flex-shrink: 0;
   }
   .btn-delete:hover { color: var(--danger); }
+  .btn-edit {
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.95rem;
+    padding: 0.25rem 0.5rem;
+    flex-shrink: 0;
+  }
+  .btn-edit:hover { color: var(--accent); }
+  .task-edit { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+  .task-edit .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .task-edit input, .task-edit select { font-size: 0.9rem; padding: 0.4rem 0.6rem; }
+  .btn-save { background: var(--accent); color: #fff; font-size: 0.85rem; padding: 0.4rem 0.9rem; }
+  .btn-save:hover { background: #1d4ed8; }
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 0.4rem 0.9rem;
+  }
   .empty { color: var(--muted); text-align: center; padding: 1.5rem 0; font-size: 0.9rem; }
   .stats { font-size: 0.85rem; color: var(--muted); margin-top: 0.75rem; }
 </style>
@@ -144,6 +164,7 @@
   var STORAGE_KEY = "mes-taches-v1";
   var tasks = load();
   var filter = "all";
+  var editingId = null;
 
   var form = document.getElementById("task-form");
   var titleInput = document.getElementById("title");
@@ -199,6 +220,83 @@
       var li = document.createElement("li");
       li.className = "task" + (t.done ? " done" : "");
 
+      if (editingId === t.id) {
+        var editBox = document.createElement("div");
+        editBox.className = "task-edit";
+
+        var editTitle = document.createElement("input");
+        editTitle.type = "text";
+        editTitle.value = t.title;
+        editTitle.maxLength = 200;
+        editTitle.setAttribute("aria-label", "Modifier le titre");
+
+        var editRow = document.createElement("div");
+        editRow.className = "row";
+
+        var editPriority = document.createElement("select");
+        editPriority.setAttribute("aria-label", "Modifier la priorité");
+        ["haute", "moyenne", "basse"].forEach(function (p) {
+          var opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = "Priorité " + p;
+          if (p === t.priority) opt.selected = true;
+          editPriority.appendChild(opt);
+        });
+
+        var editDue = document.createElement("input");
+        editDue.type = "date";
+        editDue.value = t.due || "";
+        editDue.setAttribute("aria-label", "Modifier l'échéance");
+
+        var saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "btn-save";
+        saveBtn.textContent = "Enregistrer";
+        saveBtn.addEventListener("click", function () {
+          var newTitle = editTitle.value.trim();
+          if (!newTitle) {
+            editTitle.focus();
+            return;
+          }
+          t.title = newTitle;
+          t.priority = editPriority.value;
+          t.due = editDue.value || null;
+          editingId = null;
+          save();
+          render();
+        });
+
+        var cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn-cancel";
+        cancelBtn.textContent = "Annuler";
+        cancelBtn.addEventListener("click", function () {
+          editingId = null;
+          render();
+        });
+
+        editTitle.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            saveBtn.click();
+          }
+          if (e.key === "Escape") {
+            cancelBtn.click();
+          }
+        });
+
+        editRow.appendChild(editPriority);
+        editRow.appendChild(editDue);
+        editRow.appendChild(saveBtn);
+        editRow.appendChild(cancelBtn);
+        editBox.appendChild(editTitle);
+        editBox.appendChild(editRow);
+        li.appendChild(editBox);
+        listEl.appendChild(li);
+        editTitle.focus();
+        return;
+      }
+
       var cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = t.done;
@@ -236,6 +334,16 @@
       }
       body.appendChild(meta);
 
+      var edit = document.createElement("button");
+      edit.className = "btn-edit";
+      edit.textContent = "✎";
+      edit.title = "Modifier";
+      edit.setAttribute("aria-label", "Modifier la tâche");
+      edit.addEventListener("click", function () {
+        editingId = t.id;
+        render();
+      });
+
       var del = document.createElement("button");
       del.className = "btn-delete";
       del.textContent = "×";
@@ -249,6 +357,7 @@
 
       li.appendChild(cb);
       li.appendChild(body);
+      li.appendChild(edit);
       li.appendChild(del);
       listEl.appendChild(li);
     });
